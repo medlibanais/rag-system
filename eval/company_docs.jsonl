@@ -1,0 +1,10 @@
+{"question": "How many paid vacation days do full-time employees get per year?", "reference": "Full-time employees receive 25 days of paid vacation per calendar year.", "expected_sources": ["hr/leave-policy.md"]}
+{"question": "How many unused vacation days can I carry over, and when do they expire?", "reference": "Up to 5 unused vacation days can be carried over; they expire on March 31.", "expected_sources": ["hr/leave-policy.md"]}
+{"question": "How long is paid parental leave for a primary caregiver?", "reference": "Primary caregivers receive 20 weeks of fully paid parental leave.", "expected_sources": ["hr/leave-policy.md"]}
+{"question": "How many days per week can I work remotely after probation?", "reference": "After the 90-day probation period, employees may work remotely up to 3 days per week.", "expected_sources": ["hr/remote-work.md"]}
+{"question": "Can I work from another country, and for how long?", "reference": "Yes, for up to 30 days per calendar year; longer stays need a tax and immigration review by Legal at least 6 weeks before departure.", "expected_sources": ["hr/remote-work.md"]}
+{"question": "Who needs to approve a $2,000 expense?", "reference": "Expenses between $500 and $5,000 require department head approval.", "expected_sources": ["finance/travel-and-expenses.md"]}
+{"question": "What is the hotel limit per night in London?", "reference": "London is a high-cost city, so the nightly hotel cap is $350.", "expected_sources": ["finance/travel-and-expenses.md"]}
+{"question": "What should I do if I clicked a phishing link?", "reference": "Contact the Security on-call immediately via the #security-incident channel and change your password.", "expected_sources": ["it/security-policy.md"]}
+{"question": "How quickly must a SEV-1 incident be acknowledged?", "reference": "SEV-1 incidents must be acknowledged within 5 minutes.", "expected_sources": ["engineering/on-call.md"]}
+{"question": "How much is the on-call stipend?", "reference": "On-call engineers receive $400 per week on call, plus a day off in lieu for incidents needing more than 2 hours outside business hours.", "expected_sources": ["engineering/on-call.md"]}

@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ragsys"
+version = "0.1.0"
+description = "Retrieval-augmented generation over company documents, with cited answers and RAGAS evaluation."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=0.40",
+    "fastembed>=0.4",
+    "faiss-cpu>=1.8",
+    "langchain-text-splitters>=0.3",
+    "numpy>=1.26",
+    "pydantic-settings>=2.4",
+    "pypdf>=4.0",
+    "qdrant-client>=1.12",
+]
+
+[project.optional-dependencies]
+eval = ["ragas>=0.4", "langchain-anthropic>=0.3"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+rag = "ragsys.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ragsys"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["models: needs downloadable embedding/reranker models (network)"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+ignore_missing_imports = true
+files = ["src"]
