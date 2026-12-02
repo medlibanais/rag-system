@@ -1,89 +1,111 @@
 # ragsys: cited answers over your company documents
 
-Ask questions in plain language and get an answer **with the file it came from**, or an honest
+Ask a question in plain language. Get an answer **and the file it came from** or an honest
 "I couldn't find this" when the documents don't say.
 
-![Demo: a new employee indexes the company docs and asks questions; every answer cites its source](docs/demo.gif)
+**[▶ Watch the 50-second demo](docs/demo.mp4)**: a new employee indexes the company docs and asks
+questions. (Demo mode: real pipeline, simplified embedder and answerer, as noted in the video.)
 
-<sub>Offline demo session (no API key needed). [MP4](docs/demo.mp4) · [animated replay](docs/demo.html) (open locally) · run it yourself: `python demo/demo.py`</sub>
+```
+$ rag ask "How many vacation days can I carry over?"
+
+Up to 5 unused vacation days carry into the next calendar year [1].
+
+Sources:
+  [1] hr/leave-policy.md (char 0)
+
+$ rag ask "What is the CEO's salary?"
+
+I couldn't find this in the provided documents.
+```
+
+## At a glance
 
 | | |
 |---|---|
-| **Grounded** | Answers use only retrieved passages and carry `[n]` citations that map back to a file and character offset |
-| **Honest** | Nothing relevant found → it says so and never calls the LLM; citations that point to no source are stripped |
-| **Precise retrieval** | Dense search (top 20) → cross-encoder rerank → top 5 |
-| **Pluggable storage** | Qdrant (server or embedded on disk) or FAISS (local files), same tests run against both |
-| **Measured** | Retrieval hit rate / MRR / recall plus RAGAS faithfulness, relevancy, context precision and recall |
+| **Grounded** | Answers use only retrieved passages; every claim carries a `[n]` citation that maps to a file and character offset |
+| **Honest** | Nothing relevant found → it says so and never calls the LLM; citations pointing to no source are stripped |
+| **Precise** | Dense search (top 20) → cross-encoder rerank → top 5 passages to the LLM |
+| **Pluggable storage** | Qdrant (server or embedded on disk) or FAISS (local files), tested with one shared contract |
+| **Measured** | Hit rate, MRR, recall, plus RAGAS faithfulness, relevancy, context precision and recall |
 | **Bring your own key** | Each user supplies their own Anthropic key; none is bundled or stored |
 
 ## How it works
 
+### 1. Indexing documents (`rag ingest`)
+
 ```mermaid
 flowchart LR
-    subgraph Ingest["Ingest (rag ingest)"]
-        direction LR
-        F["Files<br/>.md .txt .pdf"] --> C["Chunk<br/>800 chars, 120 overlap"]
-        C --> E1["Embed<br/>bge-small"]
-        E1 --> V[("Qdrant or FAISS")]
-    end
-    subgraph Ask["Ask (rag ask)"]
-        direction LR
-        Q["Question"] --> E2["Embed"]
-        E2 --> S["Dense search<br/>top 20"]
-        S --> R["Cross-encoder<br/>rerank, keep top 5"]
-        R --> L["Claude<br/>sources only"]
-        L --> A["Answer with<br/>[n] citations"]
-    end
-    V -.-> S
+    F["Files<br/>.md .txt .pdf"] --> L["Load"]
+    L --> C["Chunk<br/>800 chars, 120 overlap<br/>stable ids"]
+    C --> E["Embed<br/>bge-small"]
+    E --> S[("Qdrant<br/>or FAISS")]
 ```
 
-## Try it in 30 seconds (no API key, no downloads)
+Re-running ingest on an edited file **replaces** its old chunks, so stale text never lingers.
+
+### 2. Answering a question (`rag ask`)
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant R as Retriever
+    participant V as Vector store
+    participant X as Reranker
+    participant C as Claude
+    U->>R: question
+    R->>V: embed question, fetch top 20
+    V-->>R: 20 candidate passages
+    R->>X: score each passage against the question
+    X-->>R: best 5
+    alt nothing relevant
+        R-->>U: "I couldn't find this" (no LLM call)
+    else passages found
+        R->>C: question + numbered sources
+        C-->>R: answer with [1] [2] markers
+        R-->>U: answer + source list (invalid markers removed)
+    end
+```
+
+### 3. Measuring quality (`rag eval`)
+
+```mermaid
+flowchart LR
+    T["10 test questions<br/>eval/company_docs.jsonl"] --> P["Run the pipeline"]
+    P --> M1["Retrieval metrics<br/>hit rate, MRR, recall<br/>free, no LLM"]
+    P --> M2["RAGAS, judged by Claude<br/>faithfulness, relevancy<br/>context precision / recall"]
+```
+
+## Quick start
 
 ```bash
 git clone https://github.com/medlibanais/rag-system && cd rag-system
 python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-python demo/demo.py                                   # the full scripted session
-python demo/demo.py ask "What is the on-call stipend?"  # your own question
-```
-
-The demo runs the **real pipeline and CLI** (loading, chunking, Qdrant, retrieval, citation
-handling, evaluation). Only two parts are simplified so it works offline: a word-matching embedder
-instead of bge-small, and an extractive answerer that quotes the best sentence instead of Claude.
-Expect correct sources but plainer wording than the real thing.
-
-## Use it for real
-
-```bash
 pip install -e ".[eval,dev]"
-export ANTHROPIC_API_KEY=sk-ant-...        # or just run `rag ask`: it asks, hidden input
 
-rag ingest data/company_docs               # embedded Qdrant under .rag/, no server needed
+rag ingest data/company_docs              # embedded Qdrant under .rag/, no server needed
 rag ask "How many vacation days can I carry over?"
-rag eval eval/company_docs.jsonl           # retrieval metrics + RAGAS
-```
-
-```
-Up to 5 unused vacation days carry into the next year [1].
-
-Sources:
-  [1] hr/leave-policy.md (char 0)
+rag eval eval/company_docs.jsonl          # retrieval metrics + RAGAS
+rag eval eval/company_docs.jsonl --no-ragas   # retrieval metrics only, no API calls
 ```
 
 * **Qdrant server:** `docker compose up -d`, then `RAG_QDRANT_URL=http://localhost:6333`
 * **FAISS:** `--store faiss` or `RAG_STORE=faiss`
-* **Your documents:** `rag ingest path/to/folder` (re-ingesting replaces changed files cleanly)
+* **Your own documents:** `rag ingest path/to/folder`
 
 ### Your own API key
 
-Only `ask` and `eval` with RAGAS need a key; ingesting and `eval --no-ragas` work without one.
-Set `ANTHROPIC_API_KEY` (environment or `.env`), or run `rag ask ...` in a terminal and paste it
-when asked. It is kept in memory for that run only, never written to disk or logs. Create one at
-[console.anthropic.com](https://console.anthropic.com) under Settings → API Keys.
+Only `ask` and `eval` with RAGAS need a key. Ingesting and `eval --no-ragas` work without one.
+
+1. Create a key at [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys.
+2. Set `ANTHROPIC_API_KEY` (environment or `.env`), **or** just run `rag ask ...` in a terminal and
+   paste it when asked (input is hidden).
+
+The key stays in memory for that run only. It is never written to disk or logs.
 
 ## Configuration
 
-All settings are environment variables (or a `.env` file). See [`.env.example`](.env.example).
+Environment variables or a `.env` file ([`.env.example`](.env.example)).
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -95,7 +117,7 @@ All settings are environment variables (or a `.env` file). See [`.env.example`](
 | `RAG_EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Any FastEmbed model |
 | `RAG_RERANKER_MODEL` | `Xenova/ms-marco-MiniLM-L-6-v2` | Empty string disables reranking |
 | `RAG_CANDIDATES` / `RAG_TOP_K` | `20` / `5` | Recall pool / passages sent to the LLM |
-| `RAG_MIN_SCORE` | unset | Drop passages scoring below this (lets it refuse off-topic questions) |
+| `RAG_MIN_SCORE` | unset | Drop passages scoring below this (helps it refuse off-topic questions) |
 | `RAG_LLM_MODEL` / `RAG_LLM_EFFORT` | `claude-opus-5-5` / `medium` | Answer model and its effort level |
 
 ## Design decisions
@@ -103,7 +125,7 @@ All settings are environment variables (or a `.env` file). See [`.env.example`](
 | Concern | Choice | Why |
 |---|---|---|
 | Chunking | Recursive split on Markdown headings → paragraphs → sentences | Keeps sections intact; overlap protects facts that straddle a boundary |
-| Chunk ids | `sha256(source, offset, text)` | Re-ingesting is an idempotent upsert; edited files replace their old chunks |
+| Chunk ids | `sha256(source, offset, text)` | Re-ingesting is an idempotent upsert |
 | Embeddings | `bge-small-en-v1.5` via FastEmbed (ONNX, CPU) | Strong quality per millisecond, no key or GPU |
 | Retrieval | Dense top 20 → cross-encoder rerank → top 5 | Bi-encoders recall well; cross-encoders rank precisely |
 | Generation | Claude Opus 5.5, cached system prompt, sources in XML tags | Grounded-only rules, prompt-injection guard, server-side refusal fallback |
@@ -111,20 +133,12 @@ All settings are environment variables (or a `.env` file). See [`.env.example`](
 | Empty retrieval | Fixed "couldn't find this" reply, no LLM call | No hallucinated answers, no wasted tokens |
 | Ingest safety | Embed everything first, then swap chunks in | A model failure can't leave a document half-replaced |
 
-## Evaluation
-
-* **Retrieval (deterministic, free):** source-level hit rate, MRR and recall against `expected_sources`.
-* **RAGAS (LLM-judged):** faithfulness, response relevancy, context precision, context recall.
-
-Cases are JSONL, one per line: `{"question", "reference", "expected_sources"}`. See
-[`eval/company_docs.jsonl`](eval/company_docs.jsonl) (10 questions over the sample documents).
-
 ## Project layout
 
 ```
 src/ragsys/
-  loaders.py      .md / .txt / .pdf  ->  Document
-  chunking.py     Document           ->  Chunk (stable ids, source offsets)
+  loaders.py      .md / .txt / .pdf  →  Document
+  chunking.py     Document           →  Chunk (stable ids, source offsets)
   embeddings.py   Embedder + Reranker seams, FastEmbed implementations
   stores/         VectorStore seam: qdrant_store.py, faiss_store.py
   retrieval.py    dense search + rerank
@@ -134,29 +148,25 @@ src/ragsys/
   evaluation.py   retrieval metrics + RAGAS
   cli.py          rag ingest | ask | eval
 data/company_docs/   sample policies (HR, finance, IT, engineering)
-demo/                offline demo and replay generator
-docs/                demo GIF, MP4 and HTML replay
-tests/               67 tests
+eval/                10-question evaluation set
+docs/demo.mp4        the demo video
+tests/               65 tests
 ```
 
 ## Development
 
 ```bash
-pytest                      # real-model tests auto-skip when models can't be downloaded
-pytest -m models            # only the real embedding / reranker tests
-ruff check . && mypy        # lint + strict typing
-python demo/make_replay.py  # regenerate docs/demo.html (then re-record the GIF/MP4)
+pytest                  # real-model tests auto-skip when models can't be downloaded
+pytest -m models        # only the real embedding / reranker tests
+ruff check . && mypy    # lint + strict typing
 ```
 
 Tests sit at public seams: chunker, a vector-store contract run against both backends, retriever,
-generator, pipeline, evaluation, CLI and the demo. Fakes are used only for the models (embedder,
-reranker, LLM).
-
-`graphify-out/` can hold a [Graphify](https://pypi.org/project/graphifyy/) knowledge graph of the
-code; refresh it with `graphify update src`.
+generator, pipeline, evaluation and CLI. Fakes are used only for the models (embedder, reranker,
+LLM).
 
 ## Status
 
 The full pipeline is tested end to end with stand-in models. The real embedding and reranking
-models, live Claude answers and the RAGAS scores need network access and an API key, so run
+models, live Claude answers and RAGAS scores need network access and an API key. Run
 `pytest -m models` and `rag eval eval/company_docs.jsonl` on your machine to see real numbers.
