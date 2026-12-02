@@ -1,0 +1,44 @@
+<!doctype html><meta charset=utf-8><title>ragsys demo replay</title>
+<style>
+:root{--bg:#0f1419;--fg:#d6deeb;--dim:#7a8a99;--ok:#7fdbca;--cmd:#ffcb6b;--cap:#82aaff}
+body{margin:0;background:var(--bg);color:var(--fg);font:20px/1.5 ui-monospace,Menlo,Consolas,monospace;height:100vh;display:flex;flex-direction:column}
+header{padding:10px 24px;background:#1b222b;color:var(--dim);font-size:15px;display:flex;gap:8px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+#cap{padding:14px 24px;background:#16202c;color:var(--cap);font:600 22px system-ui,sans-serif;min-height:34px;border-bottom:1px solid #243247}
+#t{flex:1;padding:18px 24px;overflow:hidden;white-space:pre-wrap}
+.p{color:var(--ok)}.c{color:var(--cmd)}.s{color:var(--dim)}
+.cur{display:inline-block;width:10px;height:22px;background:var(--fg);vertical-align:-4px;animation:b 1s steps(2) infinite}@keyframes b{50%{opacity:0}}
+footer{padding:8px 24px;background:#1b222b;color:var(--dim);font:14px system-ui,sans-serif}
+</style>
+<header><span class=dot style=background:#ff5f56></span><span class=dot style=background:#ffbd2e></span><span class=dot style=background:#27c93f></span> &nbsp;rag-system — demo session</header>
+<div id=cap>A new employee tries the company-docs assistant</div><div id=t></div>
+<footer>DEMO MODE: real ragsys pipeline (chunking, Qdrant, retrieval, citations, CLI) with a simple word-matching embedder and an extractive answerer. The real build uses bge-small, a reranker and Claude.</footer>
+<script>
+const steps=[{"cmd": "rag ingest data/company_docs", "out": "Indexed 5 documents as 8 chunks.", "cap": "Index the company folder"}, {"cmd": "rag ask \"How many vacation days can I carry over?\"", "out": "Up to 5 unused vacation days may be carried into the next calendar year. [1]\n\nSources:\n  [1] hr/leave-policy.md (char 0)", "cap": "A plain-language question gets a sourced answer"}, {"cmd": "rag ask \"What is the hotel limit per night in London?\"", "out": "The nightly hotel cap is $250 in most cities and $350 in high-cost cities (New York, London, San Francisco, Zurich, Tokyo). [1]\n\nSources:\n  [1] finance/travel-and-expenses.md (char 691)", "cap": "Another policy, another file, same citation format"}, {"cmd": "rag ask \"What should I do if I clicked a phishing link?\"", "out": "If you clicked a suspicious link or entered credentials, contact the Security on-call immediately via the #security-incident channel and change your password; do not wait until the next business day. [1]\n\nSources:\n  [1] it/security-policy.md (char 579)", "cap": "Urgent question: exact instructions plus the source to verify"}, {"cmd": "rag ask \"What is the CEO's salary?\"", "out": "I couldn't find this in the provided documents.", "cap": "Not in the documents: it says so instead of guessing"}, {"cmd": "rag eval eval/company_docs.jsonl --no-ragas", "out": "{\n  \"hit_rate\": 1.0,\n  \"mrr\": 1.0,\n  \"recall\": 1.0\n}", "cap": "Check retrieval quality on 10 test questions"}];
+const t=document.getElementById('t'),cap=document.getElementById('cap');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+async function run(){
+  await sleep(1500);
+  let html='';
+  for(const st of steps){
+    cap.textContent=st.cap; await sleep(900);
+    let typed='';
+    for(const ch of st.cmd){typed+=ch; t.innerHTML=html+'<span class=p>$ </span><span class=c>'+esc(typed)+'</span><span class=cur></span>'; await sleep(38);}
+    await sleep(500);
+    html+='<span class=p>$ </span><span class=c>'+esc(st.cmd)+'</span>\n';
+    t.innerHTML=html+'<span class=s>…</span>'; await sleep(900);
+    for(const line of st.out.split('\n')){
+      const cls=/^\s+\[\d+\]|^Sources:/.test(line)?'s':'';
+      html+=(cls?'<span class='+cls+'>':'')+esc(line)+(cls?'</span>':'')+'\n';
+      t.innerHTML=html; await sleep(line.length>60?260:140);
+    }
+    html+='\n'; t.innerHTML=html; t.scrollTop=t.scrollHeight;
+    await sleep(2800);
+    if(html.split('\n').length>22){const L=html.split('\n');html=L.slice(L.length-16).join('\n');t.innerHTML=html}
+  }
+  cap.textContent='Every answer names its file, so the reader can check it'; await sleep(2500);
+  window.__done=true;
+}
+run();
+</script>
