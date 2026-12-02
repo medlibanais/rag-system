@@ -17,8 +17,9 @@ from tests.conftest import DIM, HashingEmbedder, ScriptedLLM
 def factory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
     monkeypatch.setenv("RAG_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("RAG_STORE", "qdrant")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
 
-    def make(settings: Settings) -> RAGPipeline:
+    def make(settings: Settings, api_key: str | None) -> RAGPipeline:
         emb = HashingEmbedder()
         store = build_store(settings, DIM)
         return RAGPipeline(

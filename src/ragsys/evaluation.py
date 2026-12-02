@@ -79,6 +79,7 @@ def ragas_metrics(
     *,
     judge_model: str,
     embedder: Embedder,
+    api_key: str | None = None,
 ) -> dict[str, float]:
     """Faithfulness, answer relevancy, context precision and context recall (0-1, higher is
     better), judged by Claude. Needs ``pip install ragsys[eval]`` and ANTHROPIC_API_KEY."""
@@ -101,7 +102,11 @@ def ragas_metrics(
         def embed_query(self, text: str) -> list[float]:
             return embedder.embed_query(text).tolist()  # type: ignore[no-any-return]
 
-    llm = LangchainLLMWrapper(ChatAnthropic(model=judge_model, max_tokens=4096))  # type: ignore[call-arg]
+    from pydantic import SecretStr
+
+    key_kwargs: dict[str, Any] = {"api_key": SecretStr(api_key)} if api_key else {}
+    judge = ChatAnthropic(model=judge_model, max_tokens=4096, **key_kwargs)  # type: ignore[call-arg]
+    llm = LangchainLLMWrapper(judge)
     result: Any = evaluate(
         EvaluationDataset(samples=list[Any](to_ragas_samples(cases, answers))),
         metrics=[

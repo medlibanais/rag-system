@@ -14,13 +14,23 @@ question ─▶ embed ─▶ top-20 dense ─▶ rerank (MiniLM cross-encoder) �
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[eval,dev]"
-export ANTHROPIC_API_KEY=...            # only the answer step and RAGAS need it
 
 rag ingest data/company_docs            # embedded Qdrant under .rag/ (no server needed)
-rag ask "How many vacation days can I carry over?"
+rag ask "How many vacation days can I carry over?"   # asks for your API key if not set
 rag eval eval/company_docs.jsonl        # hit rate, MRR, recall + RAGAS metrics
 rag eval eval/company_docs.jsonl --no-ragas   # retrieval metrics only, no API calls
 ```
+
+### Your own API key
+
+Each user brings their own Anthropic key; the app never ships one. Only `ask` and `eval` (with
+RAGAS) need it — ingesting and `eval --no-ragas` work without a key.
+
+* Set `ANTHROPIC_API_KEY` in the environment or a `.env` file, **or**
+* just run `rag ask ...` in a terminal: it asks for the key with hidden input and keeps it in
+  memory for that run only (never written to disk or logs).
+
+Get a key at [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys.
 
 Use a Qdrant server with `docker compose up -d` and `RAG_QDRANT_URL=http://localhost:6333`,
 or FAISS with `--store faiss` / `RAG_STORE=faiss`. All settings: `src/ragsys/config.py` (`RAG_*` env vars or `.env`).
@@ -57,7 +67,7 @@ Eval cases are JSONL: `{"question", "reference", "expected_sources"}` — see `e
 ## Development
 
 ```bash
-pytest                      # 60 tests; real-model tests auto-skip offline
+pytest                      # 65 tests; real-model tests auto-skip offline
 pytest -m models            # only the real embedding/reranker tests
 ruff check . && mypy        # lint + strict typing
 ```

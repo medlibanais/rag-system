@@ -24,13 +24,18 @@ def build_store(settings: Settings, dimension: int) -> VectorStore:
 
 
 def build_pipeline(
-    settings: Settings, *, embedder: Embedder | None = None, llm: LLM | None = None
+    settings: Settings,
+    *,
+    api_key: str | None = None,
+    embedder: Embedder | None = None,
+    llm: LLM | None = None,
 ) -> RAGPipeline:
+    """``api_key`` is the end user's own Anthropic key; it is only needed to generate answers."""
     embedder = embedder or FastEmbedEmbedder(settings.embedding_model)
     if llm is None:
         from ragsys.llm import AnthropicLLM
 
-        llm = AnthropicLLM(settings.llm_model, effort=settings.llm_effort)
+        llm = AnthropicLLM(settings.llm_model, effort=settings.llm_effort, api_key=api_key)
     store = build_store(settings, embedder.dimension)
     reranker = CrossEncoderReranker(settings.reranker_model) if settings.reranker_model else None
     return RAGPipeline(

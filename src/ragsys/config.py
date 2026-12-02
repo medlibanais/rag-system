@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     reranker_model: str | None = "Xenova/ms-marco-MiniLM-L-6-v2"  # empty string disables
     llm_model: str = "claude-opus-5-5"
+    # Each user's own key. Read from ANTHROPIC_API_KEY; the CLI asks for it when unset.
+    anthropic_api_key: SecretStr | None = Field(
+        None, validation_alias=AliasChoices("ANTHROPIC_API_KEY", "RAG_ANTHROPIC_API_KEY")
+    )
     llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
 
     # Retrieval

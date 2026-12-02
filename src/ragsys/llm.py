@@ -33,12 +33,15 @@ class AnthropicLLM:
         max_tokens: int = 4096,
         timeout: float = 120.0,
         max_retries: int = 3,
+        api_key: str | None = None,
         client: anthropic.Anthropic | None = None,
     ) -> None:
         self.model = model
         self._effort = effort
         self._max_tokens = max_tokens
-        self._client = client or anthropic.Anthropic(timeout=timeout, max_retries=max_retries)
+        self._client = client or anthropic.Anthropic(
+            api_key=api_key, timeout=timeout, max_retries=max_retries
+        )
 
     def complete(self, system: str, prompt: str) -> str:
         cached_system: list[BetaTextBlockParam] = [
