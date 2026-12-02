@@ -12,3 +12,4 @@ htmlcov/
 dist/
 graphify-out/cache/
 graphify-out/.*
+.claude/
