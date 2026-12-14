@@ -1,5 +1,7 @@
 # ragsys: cited answers over your company documents
 
+[![CI](https://github.com/medlibanais/rag-system/actions/workflows/ci.yml/badge.svg)](https://github.com/medlibanais/rag-system/actions/workflows/ci.yml)
+
 Ask a question in plain language. Get an answer **and the file it came from** or an honest
 "I couldn't find this" when the documents don't say.
 
@@ -154,6 +156,12 @@ tests/               65 tests
 ```
 
 ## Development
+
+GitHub Actions runs Python 3.11 linting (`ruff check .`), strict typing (`mypy`), and the
+65 deterministic tests (`pytest -m "not models"`) on pushes and pull requests. These tests
+need no API keys. The three real embedding/reranker tests are intentionally excluded from
+automatic CI because they download external model files; run them from **Actions → CI → Run
+workflow** with **run_model_tests** enabled, or locally with `pytest -m models`.
 
 ```bash
 pytest                  # real-model tests auto-skip when models can't be downloaded
