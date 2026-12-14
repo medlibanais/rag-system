@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_model_tests:
+        description: "Also run real embedding and reranking model tests (downloads models)"
+        type: boolean
+        default: false
+
+# Tests use local fakes and do not need LLM credentials.
+permissions:
+  contents: read
+
+concurrency:
+  group: rag-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python tests, lint and typing
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package and test/evaluation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[eval,dev]"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Strict type check
+        run: mypy
+
+      - name: Deterministic unit and integration tests
+        run: python -m pytest -m "not models" -ra
+
+      - name: Real model integration tests (manual opt-in)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_model_tests }}
+        run: python -m pytest -m models -ra
